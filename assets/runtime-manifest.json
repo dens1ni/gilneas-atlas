@@ -99,5 +99,12 @@
   "assets/data/publication-v10.json",
   "assets/data/publication-v11.json",
   "assets/ui/factions/darkboar-device.svg",
-  "assets/ui/factions/frauli-device.svg"
+  "assets/ui/factions/frauli-device.svg",
+  "assets/data/publication-v11-current.json",
+  "assets/data/publication-v12.json",
+  "assets/js/noble-editor.mjs",
+  "assets/css/noble-editor.css",
+  "assets/ui/factions/crane-device.svg",
+  "assets/ui/factions/hunter-order-device.svg",
+  "assets/ui/factions/underground-device.svg"
 ]

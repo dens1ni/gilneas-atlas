@@ -3,7 +3,7 @@ import * as councilInfluence from './council-influence.mjs';
 import { createFactionShield } from './heraldry.mjs';
 import { isEditingEnabled, getEditingRevision } from './edit-mode.mjs';
 import { makeId } from './model.mjs';
-import { createNobleLifeStatusTag } from './noble-life-status.mjs';
+
 
 const STANCES = Object.freeze({ support: 'Поддерживает строительство Стены', oppose: 'Против строительства Стены',
   unknown: 'Позиция по Стене не установлена' });
@@ -31,24 +31,17 @@ export function initRoyalCouncilWindow(ctx) {
   const body = element('div', '', 'council-body');
   const toolbar = element('div', '', 'council-toolbar');
   const add = element('button', 'Добавить участника', 'brass-button'); add.id = 'council-add'; add.type = 'button';
-  const historyLabel = element('label', '', 'council-check');
-  const history = element('input'); history.type = 'checkbox'; history.id = 'council-show-history';
-  historyLabel.append(history, element('span', 'Показать исторические записи'));
-  toolbar.append(add, historyLabel);
+  const rosterTab = element('button', 'Совет', 'iron-button'); rosterTab.type = 'button'; rosterTab.id = 'council-tab-roster';
+  const historyTab = element('button', 'История влияния', 'iron-button'); historyTab.type = 'button'; historyTab.id = 'council-tab-history';
+  toolbar.append(add, rosterTab, historyTab);
+  let activeTab = 'roster';
   const filters = element('div', '', 'council-filters');
   function filter(id, label, options) {
     const wrapper = element('label', label); const control = element('select'); control.id = id;
     choices(control, options); control.value = 'all'; wrapper.append(control); filters.append(wrapper); return control;
   }
   const partyFilter = filter('council-filter-party', 'Партия', [['all', 'Все партии'], ...COUNCIL_PARTIES.map(party => [party.id, party.name])]);
-  const kindFilter = filter('council-filter-kind', 'Участники', [['all', 'Люди и дома'], ['person', 'Люди'], ['faction', 'Дома / фракции']]);
-  kindFilter.value = 'faction';
-  // Presentation-only hint: consumed once, never restored by render/open.
-  const kindFilterLabel = kindFilter.parentElement;
-  kindFilterLabel.classList.add('council-filter-hint');
-  kindFilterLabel.addEventListener('mouseover', () => {
-    kindFilterLabel.classList.remove('council-filter-hint');
-  }, { once: true });
+
   const influence = element('section', '', 'council-influence'); influence.id = 'council-influence';
   influence.setAttribute('aria-labelledby', 'council-influence-title');
   const influenceTitle = element('h3', 'Влияние партий'); influenceTitle.id = 'council-influence-title';
@@ -80,6 +73,7 @@ export function initRoyalCouncilWindow(ctx) {
   }
   const royalistPoints = poolField('council-royalist-points', 'Роялисты · запас очков');
   const internationalistPoints = poolField('council-internationalist-points', 'Интернационалисты · запас очков');
+  const poolReason = poolField('council-pool-reason', 'Причина изменения'); poolReason.removeAttribute('min'); poolReason.removeAttribute('step'); poolReason.type = 'text'; poolReason.required = false;
   const influenceError = element('p', '', 'council-form-error'); influenceError.id = 'council-influence-error'; influenceError.setAttribute('role', 'alert'); influenceError.hidden = true;
   const influenceActions = element('div', '', 'council-form-actions');
   const influenceSave = element('button', 'Сохранить запас', 'brass-button'); influenceSave.id = 'council-influence-save'; influenceSave.type = 'submit';
@@ -88,6 +82,21 @@ export function initRoyalCouncilWindow(ctx) {
   influence.append(influenceHeader, influenceLabels, influenceBar, influenceMessage, influenceForm);
   const rosters = element('div', '', 'council-rosters');
   const historical = element('section', '', 'council-history'); historical.id = 'council-history'; historical.hidden = true;
+  const historyForm = element('form', '', 'council-form'); historyForm.id = 'council-history-form'; historyForm.hidden = true;
+  const historyFields = element('div', '', 'council-form-fields');
+  function historyField(id, label, type) {
+    const wrapper = element('label', label), input = element('input'); input.id = id; input.type = type;
+    wrapper.append(input); historyFields.append(wrapper); return input;
+  }
+  const historyTimestamp = historyField('council-history-timestamp', 'Дата и время (ISO)', 'text');
+  const historyReason = historyField('council-history-reason', 'Причина', 'text');
+  const historyOld = historyField('council-history-old', 'Старое значение (пусто — не задано)', 'number');
+  const historyNew = historyField('council-history-new', 'Новое значение (пусто — не задано)', 'number');
+  const historyError = element('p', '', 'council-form-error'); historyError.setAttribute('role', 'alert'); historyError.hidden = true;
+  const historySave = element('button', 'Сохранить запись', 'brass-button'); historySave.id = 'council-history-save'; historySave.type = 'submit';
+  const historyCancel = element('button', 'Отмена', 'iron-button'); historyCancel.type = 'button';
+  historyForm.append(historyFields, historyError, historySave, historyCancel);
+  let historyEditId = null;
   const form = element('form', '', 'council-form'); form.id = 'council-form'; form.hidden = true; form.noValidate = true;
   const formTitle = element('h3'); formTitle.id = 'council-form-title';
   const fields = element('div', '', 'council-form-fields');
@@ -98,11 +107,7 @@ export function initRoyalCouncilWindow(ctx) {
   function choices(control, options) {
     control.replaceChildren(...options.map(([value, text]) => { const option = element('option', text); option.value = value; return option; }));
   }
-  const kind = field('select', 'council-kind', 'Участник'); choices(kind, [['person', 'Человек'], ['faction', 'Дом / фракция']]);
   const factionSelect = field('select', 'council-faction', 'Дом из текущего реестра');
-  const personSelect = field('select', 'council-person', 'Персонаж из текущего реестра');
-  const name = field('input', 'council-name', 'Имя отдельного человека'); name.type = 'text';
-  const memberTitle = field('input', 'council-member-title', 'Титул / роль (необязательно)'); memberTitle.type = 'text';
   const partySelect = field('select', 'council-party', 'Политическая партия');
   choices(partySelect, COUNCIL_PARTIES.map(party => [party.id, party.name]));
   const stance = field('select', 'council-stance', 'Позиция по Стене'); choices(stance, Object.entries(STANCES));
@@ -113,57 +118,43 @@ export function initRoyalCouncilWindow(ctx) {
   for (const control of [personPartyInfluence, personKingdomInfluence]) { control.type = 'number'; control.min = '0'; control.max = '100'; control.step = '1'; }
   const personInfluenceHint = element('p', '', 'council-person-influence-hint'); personInfluenceHint.id = 'council-person-influence-hint'; fields.append(personInfluenceHint);
   const note = field('textarea', 'council-note', 'Заметка / основание назначения'); note.rows = 3;
+  const memberReason = field('input', 'council-member-reason', 'Причина изменения влияния'); memberReason.type = 'text';
   const errorMessage = element('p', '', 'council-form-error'); errorMessage.id = 'council-form-error'; errorMessage.setAttribute('role', 'alert'); errorMessage.hidden = true;
   const actions = element('div', '', 'council-form-actions');
   const save = element('button', 'Сохранить назначение', 'brass-button'); save.id = 'council-save'; save.type = 'submit';
   const cancel = element('button', 'Отмена', 'iron-button'); cancel.id = 'council-cancel'; cancel.type = 'button'; actions.append(save, cancel);
   form.append(formTitle, fields, errorMessage, actions);
-  body.append(toolbar, filters, influence, form, rosters, historical); dialog.append(header, body); document.body.append(dialog);
-  for (const node of [add, form, influenceEdit, influenceForm]) node.setAttribute('data-edit-only', '');
+  body.append(toolbar, filters, influence, form, rosters, historical, historyForm); dialog.append(header, body); document.body.append(dialog);
+  for (const node of [add, form, influenceEdit, influenceForm, historyForm]) node.setAttribute('data-edit-only', '');
   let editId = null;
   const touchedPersonInfluence = new Set();
 
   function refreshSelectors(data) {
-    const factionId = factionSelect.value, personId = personSelect.value;
+    const factionId = factionSelect.value;
     choices(factionSelect, [['', 'Выберите дом'], ...(data.factions ?? []).map(record => [record.id, record.name])]);
-    choices(personSelect, [['', 'Отдельный человек — имя вручную'], ...(data.nobles ?? []).map(record => [record.id, record.name])]);
-    for (const [control, id] of [[factionSelect, factionId], [personSelect, personId]]) {
-      if (id && ![...control.options].some(option => option.value === id)) {
-        const missing = element('option', `Удалён из реестра: ${id}`); missing.value = id; missing.disabled = true; control.append(missing);
-      }
+    if (factionId && ![...factionSelect.options].some(option => option.value === factionId)) {
+      const missing = element('option', `Удалён из реестра: ${factionId}`); missing.value = factionId; missing.disabled = true; factionSelect.append(missing);
     }
-    factionSelect.value = factionId; personSelect.value = personId;
-    factionSelect.parentElement.hidden = kind.value !== 'faction';
-    personSelect.parentElement.hidden = kind.value !== 'person';
-    const independent = kind.value === 'person' && !personSelect.value;
-    name.parentElement.hidden = !independent; name.required = independent;
-    memberTitle.parentElement.hidden = kind.value !== 'person';
-    personPartyInfluence.parentElement.hidden = kind.value !== 'person';
-    personKingdomInfluence.parentElement.hidden = kind.value !== 'person';
-    personPartyInfluence.disabled = kind.value !== 'person';
-    personKingdomInfluence.disabled = kind.value !== 'person';
-    personInfluenceHint.hidden = kind.value !== 'person';
-    factionSelect.required = kind.value === 'faction'; personSelect.required = false;
+    factionSelect.value = factionId;
+    factionSelect.required = true;
   }
 
   function edit(id = null) {
     if (!editingEnabled()) return;
     const data = ctx.getData(); const member = id ? data.royalCouncil?.members.find(record => record.id === id) : null;
-    if (id && !member) throw new Error('Участник Совета не найден');
+    if (id && (!member || member.kind !== 'faction')) throw new Error('Дом Совета не найден');
     editId = id; formTitle.textContent = id ? 'Изменить назначение' : 'Новый участник';
-    kind.value = member?.kind ?? 'person'; refreshSelectors(data);
+    refreshSelectors(data);
     factionSelect.value = member?.kind === 'faction' ? member.refId : '';
-    personSelect.value = member?.kind === 'person' ? member.refId ?? '' : '';
-    name.value = member?.name ?? ''; memberTitle.value = member?.title ?? '';
     refreshSelectors(data);
     partySelect.value = member?.party ?? 'neutral'; stance.value = member?.stance ?? 'unknown';
     advisor.checked = member?.advisor ?? false; active.checked = member?.active ?? true; note.value = member?.note ?? '';
     personPartyInfluence.value = member?.influence?.party ?? 0; personKingdomInfluence.value = member?.influence?.kingdom ?? 0;
-    touchedPersonInfluence.clear();
-    personInfluenceHint.textContent = !member || member.kind !== 'person' ? 'Оценки 0 будут сохранены только при сохранении нового человека.' :
+    touchedPersonInfluence.clear(); memberReason.value = '';
+    personInfluenceHint.textContent = !member ? 'Для нового дома будут сохранены указанные оценки.' :
       Object.hasOwn(member, 'influence') ? 'Две независимые оценки от 0 до 100; они не пополняют запас очков партии.' :
       'Оценки не заданы. Значение 0 — только для справки; без правки этих полей оценки не сохраняются.';
-    clearMemberError(); save.disabled = false; form.hidden = false; kind.focus();
+    clearMemberError(); save.disabled = false; form.hidden = false; factionSelect.focus();
   }
 
   function clearMemberError() { errorMessage.textContent = ''; errorMessage.hidden = true; }
@@ -178,29 +169,22 @@ export function initRoyalCouncilWindow(ctx) {
   function saveMember(event) {
     event.preventDefault(); if (!editingEnabled() || form.hidden) return; clearMemberError();
     try {
-      const ratings = kind.value === 'person' ? {
+      const ratings = {
         party: readPersonRating(personPartyInfluence, 'Влияние в партии'),
-        kingdom: readPersonRating(personKingdomInfluence, 'Влияние во всём королевстве') } : null;
+        kingdom: readPersonRating(personKingdomInfluence, 'Влияние во всём королевстве') };
       if (!form.reportValidity()) return;
       const data = ctx.getData(); const previous = editId ? data.royalCouncil?.members.find(record => record.id === editId) : null;
       if (editId && !previous) throw new Error('Участник Совета удалён из текущего снимка');
-      const member = { ...previous, id: editId ?? makeId('council-member'), kind: kind.value,
+      const member = { ...previous, id: editId ?? makeId('council-member'), kind: 'faction',
         party: partySelect.value, stance: stance.value, advisor: advisor.checked, active: active.checked, note: note.value };
-      if (kind.value === 'faction') {
-        member.refId = factionSelect.value;
-        if (previous?.kind === 'person') delete member.influence;
+      member.refId = factionSelect.value;
+      if (!previous || touchedPersonInfluence.size) {
+        member.influence = { ...previous?.influence,
+          party: touchedPersonInfluence.has('party') || !previous ? ratings.party : previous.influence?.party ?? 0,
+          kingdom: touchedPersonInfluence.has('kingdom') || !previous ? ratings.kingdom : previous.influence?.kingdom ?? 0 };
       }
-      else {
-        if (Object.hasOwn(previous ?? {}, 'title') || memberTitle.value !== '' || !personSelect.value) member.title = memberTitle.value;
-        if (personSelect.value) member.refId = personSelect.value;
-        else { delete member.refId; member.name = name.value; }
-        if (!previous || previous.kind !== 'person' || touchedPersonInfluence.size) {
-          member.influence = { ...previous?.influence,
-            party: touchedPersonInfluence.has('party') || !previous || previous.kind !== 'person' ? ratings.party : previous.influence?.party ?? 0,
-            kingdom: touchedPersonInfluence.has('kingdom') || !previous || previous.kind !== 'person' ? ratings.kingdom : previous.influence?.kingdom ?? 0 };
-        }
-      }
-      ctx.replaceData(upsertCouncilMember(data, member));
+      const updated = upsertCouncilMember(data, member);
+      ctx.replaceData(councilInfluence.appendInfluenceHistory(data, updated, { reason: memberReason.value }));
       form.hidden = true; editId = null; render(); ctx.toast?.('Назначение Совета сохранено.'); add.focus();
     } catch (error) { errorMessage.textContent = error.message; errorMessage.hidden = false; ctx.toast?.(error.message); }
   }
@@ -241,7 +225,7 @@ export function initRoyalCouncilWindow(ctx) {
     const factionId = profile.faction?.id ?? profile.house?.id;
     if (factionId) identity.append(createFactionShield(data, factionId));
     const text = element('div', '', 'council-member-name'); text.append(element('h5', profile.name));
-    if (member.kind === 'person') text.firstElementChild.append(createNobleLifeStatusTag(profile.noble));
+
     if (profile.title) text.append(element('p', profile.title, 'council-member-title'));
     if (profile.house) text.append(element('p', profile.house.name, 'council-member-house'));
     if (member.advisor) text.append(element('strong', member.kind === 'faction' ? 'Представитель — советник короля' : 'Королевский советник', 'council-advisor-badge'));
@@ -251,7 +235,7 @@ export function initRoyalCouncilWindow(ctx) {
     if (member.potentialAlly) badges.append(element('span', 'Возможный союзник', 'council-potential-badge'));
     if (!member.active) badges.append(element('span', 'Не входит в действующий Совет', 'council-inactive-badge'));
     row.append(badges, element('p', STANCES[member.stance], `council-stance stance-${member.stance}`));
-    if (member.kind === 'person') {
+    if (member.kind === 'faction') {
       const ratings = element('div', '', 'council-person-ratings');
       ratings.style.setProperty('--council-rating-color', councilInfluence.COUNCIL_INFLUENCE_COLORS[member.party] ?? 'var(--royal-muted, #96978d)');
       const partyLabel = { royalists: 'Среди роялистов', internationalists: 'Среди интернационалистов', neutral: 'Среди нейтралов' }[member.party];
@@ -295,6 +279,7 @@ export function initRoyalCouncilWindow(ctx) {
     if (!influenceForm.hidden) { hideInfluenceEditor(); return; }
     const pools = councilInfluence.derivePartyInfluence(ctx.getData().royalCouncil);
     royalistPoints.value = pools.royalists; internationalistPoints.value = pools.internationalists;
+    poolReason.value = '';
     clearInfluenceError(); influenceForm.hidden = false; influenceEdit.setAttribute('aria-expanded', 'true'); royalistPoints.focus();
   }
 
@@ -310,7 +295,9 @@ export function initRoyalCouncilWindow(ctx) {
     try {
       const points = { royalists: readPoolPoints(royalistPoints, 'Роялисты'),
         internationalists: readPoolPoints(internationalistPoints, 'Интернационалисты') };
-      ctx.replaceData(councilInfluence.updatePartyInfluence(ctx.getData(), points));
+      const data = ctx.getData();
+      const updated = councilInfluence.updatePartyInfluence(data, points);
+      ctx.replaceData(councilInfluence.appendInfluenceHistory(data, updated, { reason: poolReason.value }));
       hideInfluenceEditor(); render(); ctx.toast?.('Запас очков влияния сохранён.');
     } catch (error) { influenceError.textContent = error.message; influenceError.hidden = false; }
   }
@@ -334,7 +321,11 @@ export function initRoyalCouncilWindow(ctx) {
 
   function render() {
     const data = ctx.getData();
-    add.hidden = !editingEnabled(); influenceEdit.hidden = !editingEnabled();
+    add.hidden = !editingEnabled() || activeTab !== 'roster'; influenceEdit.hidden = !editingEnabled();
+    filters.hidden = influence.hidden = rosters.hidden = activeTab !== 'roster';
+    historical.hidden = activeTab !== 'history';
+    rosterTab.setAttribute('aria-pressed', String(activeTab === 'roster'));
+    historyTab.setAttribute('aria-pressed', String(activeTab === 'history'));
     const focused = document.activeElement;
     const focusAction = ['councilEdit', 'councilRemove', 'councilNoble'].find(key => focused?.dataset?.[key] !== undefined);
     const focusId = focusAction ? focused.dataset[focusAction] : null;
@@ -346,37 +337,44 @@ export function initRoyalCouncilWindow(ctx) {
     }
     rosters.replaceChildren();
     const members = data.royalCouncil?.members ?? [];
-    const matchesFilters = member => (partyFilter.value === 'all' || member.party === partyFilter.value) &&
-      (kindFilter.value === 'all' || member.kind === kindFilter.value);
+    const matchesFilters = member => member.kind === 'faction' && (partyFilter.value === 'all' || member.party === partyFilter.value);
     const filtered = members.filter(matchesFilters);
     rosters.dataset.partyFilter = partyFilter.value;
     for (const party of COUNCIL_PARTIES) {
       if (partyFilter.value !== 'all' && partyFilter.value !== party.id) continue;
       const section = element('section', '', 'council-party'); section.dataset.party = party.id;
-      const assignedParty = filtered.filter(member => member.active && member.party === party.id);
+      const assignedParty = filtered.filter(member => member.party === party.id);
       section.append(element('h3', `${party.name} · ${assignedParty.length}`));
-      if (party.leaderId) {
-        const noble = (data.nobles ?? []).find(record => record.id === party.leaderId);
-        section.append(element('p', `Лидер партии: ${noble?.name ?? 'Персонаж не найден в текущем реестре'}`, 'council-leader'));
-      }
-      for (const [className, heading, kind] of [['house', 'Дома', 'faction'], ['person', 'Люди', 'person']]) {
-        if (kindFilter.value !== 'all' && kindFilter.value !== kind) continue;
-        const group = element('div', '', `council-${className}-list`);
-        const assigned = assignedParty.filter(member => member.kind === kind);
-        group.append(element('h4', `${heading} · ${assigned.length}`));
-        for (const member of assigned) group.append(memberRow(data, member));
-        if (!assigned.length) group.append(element('p', 'Нет назначений.', 'council-empty'));
-        section.append(group);
-      }
+
+      const group = element('div', '', 'council-house-list');
+      group.append(element('h4', `Дома · ${assignedParty.length}`));
+      for (const member of assignedParty) group.append(memberRow(data, member));
+      if (!assignedParty.length) group.append(element('p', 'Нет назначений.', 'council-empty'));
+      section.append(group);
       rosters.append(section);
     }
-    historical.hidden = !history.checked;
-    const inactive = filtered.filter(member => !member.active);
-    historical.replaceChildren(element('h3', `Исторические записи · не действующий Совет · ${inactive.length}`));
-    if (history.checked) {
-      for (const member of inactive) historical.append(memberRow(data, member));
-      if (!inactive.length) historical.append(element('p', 'Исторических назначений нет.', 'council-empty'));
+    const entries = data.royalCouncil?.history ?? [];
+    historical.replaceChildren(element('h3', `История влияния · ${entries.length}`));
+    for (const entry of [...entries].reverse()) {
+      const item = element('article', '', 'council-history-entry');
+      const member = members.find(record => record.id === entry.targetId && record.kind === 'faction');
+      const target = entry.kind === 'pool' ? COUNCIL_PARTIES.find(party => party.id === entry.targetId)?.name ?? entry.targetId :
+        member ? resolveCouncilMember(data, member).name : `Удалённый дом (${entry.targetId})`;
+      const scope = { party: 'В партии', kingdom: 'В королевстве', royalists: 'Запас партии', internationalists: 'Запас партии' }[entry.field];
+      const value = number => number === null ? 'не задано' : String(number);
+      item.append(element('strong', `${target} · ${scope}: ${value(entry.oldValue)} → ${value(entry.newValue)}`),
+        element('p', entry.timestamp), element('p', entry.reason));
+      const button = element('button', 'Изменить запись', 'iron-button'); button.type = 'button'; button.dataset.historyEdit = entry.id;
+      button.setAttribute('data-edit-only', ''); button.hidden = !editingEnabled();
+      button.addEventListener('click', () => {
+        if (!editingEnabled()) return;
+        historyEditId = entry.id; historyTimestamp.value = entry.timestamp; historyReason.value = entry.reason;
+        historyOld.value = entry.oldValue ?? ''; historyNew.value = entry.newValue ?? '';
+        historyError.hidden = true; historyForm.hidden = false; historyTimestamp.focus();
+      });
+      item.append(button); historical.append(item);
     }
+    if (!entries.length) historical.append(element('p', 'Изменений влияния пока нет.', 'council-empty'));
     if (focusAction) {
       const replacement = [...dialog.querySelectorAll('button')].find(button => button.dataset[focusAction] === focusId);
       (replacement ?? add).focus({ preventScroll: true });
@@ -393,16 +391,30 @@ export function initRoyalCouncilWindow(ctx) {
   const opener = document.getElementById('council-open');
   opener?.addEventListener('click', open);
   closeButton.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { if (!dialog.open) { editId = null; form.hidden = true; errorMessage.hidden = true; hideInfluenceEditor({ focus: false }); } });
+  dialog.addEventListener('close', () => { if (!dialog.open) { editId = null; form.hidden = true; errorMessage.hidden = true; hideInfluenceEditor({ focus: false }); historyForm.hidden = true; historyEditId = null; } });
   add.addEventListener('click', () => edit());
   cancel.addEventListener('click', () => { form.hidden = true; editId = null; add.focus(); });
-  kind.addEventListener('change', () => refreshSelectors(ctx.getData()));
-  personSelect.addEventListener('change', () => refreshSelectors(ctx.getData()));
+
   form.addEventListener('submit', saveMember);
   form.addEventListener('input', clearMemberError);
-  history.addEventListener('change', render);
+  function switchTab(tab) {
+    activeTab = tab; form.hidden = true; editId = null; hideInfluenceEditor({ focus: false });
+    historyForm.hidden = true; historyEditId = null; render();
+  }
+  rosterTab.addEventListener('click', () => switchTab('roster'));
+  historyTab.addEventListener('click', () => switchTab('history'));
+  historyCancel.addEventListener('click', () => { historyForm.hidden = true; historyEditId = null; });
+  historyForm.addEventListener('submit', event => {
+    event.preventDefault(); if (!editingEnabled() || historyForm.hidden || !historyEditId) return;
+    try {
+      const number = control => control.value === '' ? null : control.valueAsNumber;
+      ctx.replaceData(councilInfluence.editInfluenceHistory(ctx.getData(), historyEditId, {
+        timestamp: historyTimestamp.value, reason: historyReason.value, oldValue: number(historyOld), newValue: number(historyNew),
+      }));
+      historyForm.hidden = true; historyEditId = null; render();
+    } catch (error) { historyError.textContent = error.message; historyError.hidden = false; }
+  });
   partyFilter.addEventListener('change', render);
-  kindFilter.addEventListener('change', render);
   influenceEdit.addEventListener('click', toggleInfluenceEditor);
   influenceCancel.addEventListener('click', () => hideInfluenceEditor());
   influenceForm.addEventListener('submit', saveInfluence);
@@ -415,6 +427,7 @@ export function initRoyalCouncilWindow(ctx) {
     if (event.detail?.enabled === false) {
       editId = null; form.reset(); form.hidden = true; touchedPersonInfluence.clear(); clearMemberError();
       influenceForm.reset(); hideInfluenceEditor({ focus: false });
+      historyForm.reset(); historyForm.hidden = true; historyEditId = null;
     }
     render();
   });

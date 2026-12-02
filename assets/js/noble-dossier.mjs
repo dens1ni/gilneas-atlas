@@ -1,6 +1,8 @@
 import { deriveNobleProfile } from './noble-profile.mjs';
 import { createFactionShield } from './heraldry.mjs';
 import { createNobleLifeStatusTag } from './noble-life-status.mjs';
+import { isEditingEnabled, getEditingRevision } from './edit-mode.mjs';
+import { removeNoble } from './noble-editor.mjs';
 
 const colorOf=faction=>/^#[0-9a-f]{6}$/i.test(faction?.color||'')?faction.color:'#af9568';
 const httpUrl=value=>{try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}};
@@ -11,6 +13,22 @@ function element(tag,text='',className=''){
 export function initNobleDossier(ctx){
   const $=id=>document.getElementById(id),dialog=$('noble-dossier');
   let currentId=null;
+  const editingEnabled=()=>ctx.isEditingEnabled?.()??isEditingEnabled();
+  const actions=element('div','','noble-dossier-actions');actions.setAttribute('data-edit-only','');
+  const edit=element('button','Изменить','iron-button'),remove=element('button','Удалить','iron-button');
+  edit.type=remove.type='button';edit.id='noble-dossier-edit';remove.id='noble-dossier-delete';
+  actions.append(edit,remove);dialog.querySelector('.noble-body').prepend(actions);
+  function refreshActions(){actions.hidden=!editingEnabled()||!ctx.onEdit;}
+  edit.addEventListener('click',()=>{if(editingEnabled()&&currentId)ctx.onEdit?.(currentId);});
+  remove.addEventListener('click',async()=>{
+    if(!editingEnabled()||!currentId||!ctx.replaceData||!ctx.confirm)return;
+    const id=currentId,revision=getEditingRevision(),record=ctx.getData().nobles.find(n=>n.id===id);if(!record)return;
+    try {if(!(await ctx.confirm('Удалить персонажа?',`Персонаж «${record.name}» будет удалён из реестра.`)))return;
+      if(!editingEnabled()||revision!==getEditingRevision())return;
+      ctx.replaceData(removeNoble(ctx.getData(),id));ctx.toast?.('Персонаж удалён.');if(dialog.open)close();
+    }catch(error){ctx.toast?.(error.message);}
+  });
+  window.addEventListener('gilneas-edit-mode-changed',refreshActions);refreshActions();
   function close(){dialog.close();currentId=null;}
   function render(id=currentId){
     if(!id)return;
@@ -22,7 +40,7 @@ export function initNobleDossier(ctx){
     $('noble-house').textContent=profile.house?.name||'Королевский архив';
     $('noble-house').style.color=colorOf(profile.house);
     $('noble-social-status').textContent=profile.socialStatus;
-    $('noble-suzerain').textContent=profile.isSovereign?'Суверенный монарх — не является вассалом':profile.suzerain?`${profile.suzerain.ruler} · ${profile.suzerain.name}`:profile.overlordText||profile.allegiance||profile.overlord||'Вассальная связь не установлена';
+    $('noble-suzerain').textContent=profile.overlordDisplay||(profile.isSovereign?'Суверенный монарх — не является вассалом':Object.hasOwn(profile,'overlord')&&profile.overlord===null?profile.overlordText||'Вассальная связь не установлена':profile.suzerain?`${profile.suzerain.ruler} · ${profile.suzerain.name}`:profile.overlordText||profile.allegiance||'Вассальная связь не установлена');
     $('noble-description').textContent=profile.description||'Описание не внесено.';
     $('noble-appearance').textContent=profile.appearance;
     let crest=$('noble-crest');

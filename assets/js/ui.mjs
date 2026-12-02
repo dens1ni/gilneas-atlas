@@ -58,6 +58,21 @@ const colorOf = faction => /^#[0-9a-f]{6}$/i.test(faction?.color || '') ? factio
 const unknownAffiliation = location => location.provenance?.affiliationStatus === 'unknown' ||
   (location.faction == null && location.provenance?.confidence === 'reconstruction' && location.provenance?.affiliationStatus !== 'independent');
 
+// Rank direct Gilneas children only; never alter canonical parent links.
+const GILNEAS_FIRST = ['greymane', 'godfrey', 'crowley', 'raft', 'ashbury', 'walden', 'darkboar', 'evermont'];
+const GILNEAS_LAST = ['hunter-order', 'harvest-witches', 'tidesages', 'underground'];
+function orderedSiblings(factions, parent) {
+  const siblings = factions.filter(faction => (faction.parent ?? null) === parent);
+  if (parent !== 'gilneas') return siblings;
+  const rank = id => {
+    const first = GILNEAS_FIRST.indexOf(id);
+    if (first !== -1) return first;
+    const last = GILNEAS_LAST.indexOf(id);
+    return last === -1 ? GILNEAS_FIRST.length : GILNEAS_FIRST.length + 1 + last;
+  };
+  return siblings.sort((a, b) => rank(a.id) - rank(b.id));
+}
+
 
 /** Wire the static atlas DOM. Data and editing remain with the parent. */
 export function initUI(context) {
@@ -74,6 +89,7 @@ export function initUI(context) {
   let mobile = mobileMedia.matches;
   let initialized = false;
   let selectedFaction = null;
+  let nobleFaction = '';
   let tab = 'all';
   let mapInteraction = null;
   const groupOpen = new Map();
@@ -101,6 +117,19 @@ export function initUI(context) {
   const includedFactions = () => selectedFaction == null ? null : new Set(factionMembers(data().factions, selectedFaction));
   const viewRect = () => viewport.getBoundingClientRect();
   const tooltip = dom['marker-tooltip'] || make('div', 'marker-tooltip');
+  const nobleControls = make('div', 'noble-registry-controls');
+  const nobleFilter = make('select', 'noble-faction-filter');
+  nobleFilter.id = 'noble-faction-filter';
+  nobleFilter.setAttribute('aria-label', 'Фильтр знати по державе или дому');
+  const createNoble = make('button', 'noble-create', 'Добавить персону');
+  createNoble.type = 'button';
+  createNoble.id = 'noble-create';
+  nobleControls.append(nobleFilter, createNoble);
+  dom['location-list'].before(nobleControls);
+  nobleFilter.addEventListener('change', () => { nobleFaction = nobleFilter.value; renderNavigation(); });
+  createNoble.addEventListener('click', () => {
+    if (body.classList.contains('edit-mode')) context.onCreateNoble?.();
+  });
   tooltip.id = 'marker-tooltip';
   tooltip.classList.add('marker-tooltip');
   tooltip.setAttribute('role', 'tooltip');
@@ -441,9 +470,29 @@ export function initUI(context) {
       dom[id].classList.toggle('active', tab === name);
       dom[id].setAttribute('aria-pressed', String(tab === name));
     }
+    nobleControls.hidden = tab !== 'nobles';
     if (tab === 'nobles') {
+      const ordered = [];
+      const visit = (parent, depth) => {
+        for (const faction of orderedSiblings(snapshot.factions, parent)) {
+          ordered.push([faction, depth]);
+          visit(faction.id, depth + 1);
+        }
+      };
+      visit(null, 0);
+      if (nobleFaction && nobleFaction !== '__none__' && !factions.has(nobleFaction)) nobleFaction = '';
+      const options = [new Option('Все державы и дома', ''), ...ordered.map(([faction, depth]) =>
+        new Option(`${'— '.repeat(depth)}${faction.name}`, faction.id)), new Option('Без дома', '__none__')];
+      nobleFilter.replaceChildren(...options);
+      nobleFilter.value = nobleFaction;
+      createNoble.hidden = !body.classList.contains('edit-mode') || typeof context.onCreateNoble !== 'function';
+      const includedNobleFactions = nobleFaction && nobleFaction !== '__none__'
+        ? new Set(factionMembers(snapshot.factions, nobleFaction)) : null;
       const houseName = noble => factions.get(noble.house)?.name || noble.house;
-      const nobles = orderNobles(snapshot).filter(noble => !query || casefold([noble.name, noble.title, houseName(noble), noble.owner].join(' ')).includes(query));
+      const nobles = orderNobles(snapshot).filter(noble =>
+        (nobleFaction !== '__none__' || noble.house == null || noble.house === '') &&
+        (!includedNobleFactions || includedNobleFactions.has(noble.house)) &&
+        (!query || casefold([noble.name, noble.title, houseName(noble), noble.owner].join(' ')).includes(query)));
       dom['location-list'].replaceChildren(...nobles.map(noble => {
         const row = make('button', 'noble-row');
         row.type = 'button';
@@ -476,6 +525,8 @@ export function initUI(context) {
       const parent = nodes.get(node.faction.parent);
       (parent ? parent.children : roots).push(node);
     }
+    const gilneas = nodes.get('gilneas');
+    if (gilneas) gilneas.children = orderedSiblings(snapshot.factions, 'gilneas').map(faction => nodes.get(faction.id));
     const unassigned = { id: null, affiliation: 'independent', faction: null, locations: [], objects: [], children: [] };
     const unknown = { id: null, affiliation: 'unknown', faction: null, locations: [], objects: [], children: [] };
     roots.push(unassigned, unknown);
@@ -567,6 +618,7 @@ export function initUI(context) {
     const fragment = document.createDocumentFragment();
     fragment.append(...roots.map(makeGroup).filter(Boolean));
     dom['location-list'].replaceChildren(fragment);
+    updateFoldControl();
     dom['result-count'].textContent = `${rows.length} ${rows.length === 1 ? 'владение' : rows.length >= 2 && rows.length <= 4 ? 'владения' : 'владений'}`;
     if (objectRows.length) dom['result-count'].append(document.createTextNode(` · Объекты: ${objectRows.length}`));
   }
@@ -609,7 +661,7 @@ export function initUI(context) {
     const included = includedFactions();
     const ordered = [];
     const visit = (parent, depth) => {
-      for (const faction of snapshot.factions.filter(item => (item.parent ?? null) === parent)) {
+      for (const faction of orderedSiblings(snapshot.factions, parent)) {
         ordered.push([faction, depth]);
         visit(faction.id, depth + 1);
       }
@@ -853,7 +905,7 @@ export function initUI(context) {
   }
 
   dom.search.addEventListener('input', renderNavigation);
-  window.addEventListener('gilneas-edit-mode-changed', renderDossier);
+  window.addEventListener('gilneas-edit-mode-changed', () => { renderDossier(); renderNavigation(); });
   dom['nav-close'].addEventListener('click', () => setPanel('navigation', false));
   dom['nav-open'].addEventListener('click', () => setPanel('navigation', true));
   dom['layers-close'].addEventListener('click', () => setPanel('layers', false));
@@ -906,14 +958,21 @@ export function initUI(context) {
   for (const [id, name] of [['filter-all', 'all'], ['filter-favorites', 'favorites'], ['filter-nobles', 'nobles']]) {
     dom[id].addEventListener('click', () => { tab = name; renderNavigation(); });
   }
+  function updateFoldControl() {
+    const anyRootOpen = Boolean(dom['location-list'].querySelector(':scope > details.faction-tree[open]'));
+    dom['fold-groups'].textContent = anyRootOpen ? 'Свернуть' : 'Развернуть';
+  }
+  dom['location-list'].addEventListener('toggle', event => {
+    if (event.target.matches('details.faction-tree')) updateFoldControl();
+  }, true);
   dom['fold-groups'].addEventListener('click', () => {
-    const folded = Boolean(dom['location-list'].querySelector('details[open]'));
+    const folded = Boolean(dom['location-list'].querySelector(':scope > details.faction-tree[open]'));
     if (!navigationSearching) groupsFolded = folded;
     for (const group of dom['location-list'].querySelectorAll('details[data-collapse-key]')) {
       group.open = !folded;
       if (!navigationSearching) groupOpen.set(group.dataset.collapseKey, group.open);
     }
-    dom['fold-groups'].textContent = folded ? 'Развернуть' : 'Свернуть';
+    updateFoldControl();
   });
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;

@@ -1,0 +1,9 @@
+.noble-dossier-actions,.noble-editor-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1rem}
+.noble-editor{width:min(900px,94vw);max-height:90vh}
+.noble-editor-body{overflow:auto}
+.noble-editor-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}
+.noble-editor-fields label{display:grid;gap:.3rem;color:var(--royal-muted,#b7aa8b)}
+.noble-editor-fields input,.noble-editor-fields select,.noble-editor-fields textarea,.noble-editor-advanced textarea{width:100%;box-sizing:border-box}
+.noble-editor-advanced{margin:1rem 0}
+.noble-editor-error{color:#f4a09a}
+.noble-editor-actions{margin-top:1rem}

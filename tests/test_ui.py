@@ -227,6 +227,7 @@ class UITest(unittest.TestCase):
         self.page.locator('label:has(#show-labels)').click()
         self.assertIn('show-labels', self.page.locator('#world').get_attribute('class'))
         self.assertTrue(self.page.locator('#show-reconstructions').is_hidden())
+        self.page.evaluate("window.ui.focusLocation('test-estate', false)")
         self.page.evaluate("document.querySelector('#show-reconstructions').checked=false;window.ui.render()")
         self.assertTrue(self.page.locator('.map-marker[data-location-id="test-estate"]').is_visible(), 'Historical bookkeeping no longer hides locations')
         self.page.evaluate("window.fixtureSelected = 'test-estate'; window.ui.render()")

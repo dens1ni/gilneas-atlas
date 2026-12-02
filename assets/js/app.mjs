@@ -6,6 +6,7 @@ import { reconcileDraftPublication, previousPublicationFile } from './draft-publ
 import { reconcileMapPublication } from './map-publication.mjs';
 import { initTerritories, prepareTerritoryGrid, prepareRealmTerrain, requireRealmTerrain } from './territories.mjs';
 import { initNobleDossier } from './noble-dossier.mjs';
+import { initNobleEditor } from './noble-editor.mjs';
 import { initChronicle } from './chronicle.mjs';
 import { initRoyalCouncilWindow } from './council-window.mjs';
 import { initWallJournal } from './wall-journal.mjs';
@@ -15,7 +16,7 @@ import { exportSite, downloadFile } from './export.mjs';
 
 const $=id=>document.getElementById(id);
 const root=new URL('../../',import.meta.url);
-let data,baseline,selectedId=null,ui,editor,chronicle,nobleDossier,boundaries,royalCouncil,wallJournal,mapPresentation;
+let data,baseline,selectedId=null,ui,editor,chronicle,nobleDossier,nobleEditor,boundaries,royalCouncil,wallJournal,mapPresentation;
 const inactiveMasks=new Map();
 let isDraft=false,toastTimer,editMode;
 function toast(message) {
@@ -172,7 +173,7 @@ async function start() {
       if(!prior.ok)throw new Error('Предыдущая основа недоступна: '+prior.status);
       const previous=await prior.json();
       let authorSeed;
-      if(['authored-estates-v6','authored-estates-v7','authored-estates-v8','authored-estates-v9','authored-estates-v10','authored-estates-v11'].includes(baseline.meta.publicationRevision)){
+      if(['authored-estates-v6','authored-estates-v7','authored-estates-v8','authored-estates-v9','authored-estates-v10','authored-estates-v11','authored-estates-v12'].includes(baseline.meta.publicationRevision)){
         const seed=await fetch(new URL('assets/data/publication-author-v5.json',root),{cache:'no-store'});
         if(!seed.ok)throw new Error('Авторская основа недоступна: '+seed.status);
         authorSeed=await seed.json();
@@ -191,7 +192,8 @@ async function start() {
   if(baselineMask)baseline=prepareTerritoryGrid(baseline,point=>canPlaceFor(baseline,point));
   data=prepareTerritoryGrid(data,canPlace);
   await Promise.all([prepareRealmTerrain(data),baseline.territoryGrid ? prepareRealmTerrain(baseline) : Promise.resolve(null)]);
-  nobleDossier=initNobleDossier({getData:()=>data,onSelect:select});
+  nobleEditor=initNobleEditor({getData:()=>data,replaceData:commit,isEditingEnabled,toast,onSaved:id=>nobleDossier.open(id)});
+  nobleDossier=initNobleDossier({getData:()=>data,onSelect:select,onEdit:id=>nobleEditor.open(id),replaceData:commit,isEditingEnabled,toast,confirm:confirmAction});
   royalCouncil=initRoyalCouncilWindow({getData:()=>data,replaceData:commit,isEditingEnabled,toast,confirm:confirmAction,onShowNoble:id=>nobleDossier.open(id)});
   wallJournal=initWallJournal({getData:()=>data,replaceData:commit,isEditingEnabled,toast,confirm:confirmAction});
   chronicle=initChronicle(()=>data,{onOpenCouncil:()=>royalCouncil.open()});
@@ -199,7 +201,7 @@ async function start() {
   ui=initUI({getData:()=>data,getSelectedId:()=>selectedId,onSelect:select,onClearSelection:clearSelection,
     onEditLocation:id=>editor.editLocation(id),onAddObject:id=>editor.addObject(id),
     onEditObject:(lid,oid)=>editor.editObject(lid,oid),onDeleteObject:deleteObject,
-    onShowNoble:id=>nobleDossier.open(id),onRenderTerritories:state=>boundaries?.render({visible:state.visible,included:state.includedFactions?new Set(state.includedFactions):null})});
+    onShowNoble:id=>nobleDossier.open(id),onCreateNoble:()=>nobleEditor.open(),onRenderTerritories:state=>boundaries?.render({visible:state.visible,included:state.includedFactions?new Set(state.includedFactions):null})});
   editor=initEditor({getData:()=>data,getSelectedId:()=>selectedId,replaceData:commit,isEditingEnabled,
     onSelect:select,ui,toast,confirm:confirmAction,onExportSite,onExportJson,onImport,onReset,canPlace,onOpenTerritories:()=>boundaries.open()});
   boundaries=initTerritories({getData:()=>data,replaceData:commit,isEditingEnabled,ui,canPlace,toast});
@@ -209,7 +211,7 @@ async function start() {
   $('editor-open').onclick=()=>editor.open();
   updateDraftBadge();
   window.gilneasApp={ready:true,getData:()=>normalizeData(data),getSelectedId:()=>selectedId,
-    selectId:select,clearSelection,replaceData:commit,ui,editor,chronicle,nobleDossier,boundaries,royalCouncil,wallJournal,mapPresentation,canPlace,exportSite:onExportSite,
+    selectId:select,clearSelection,replaceData:commit,ui,editor,chronicle,nobleDossier,nobleEditor,boundaries,royalCouncil,wallJournal,mapPresentation,canPlace,exportSite:onExportSite,
     exportJson:onExportJson,importSnapshot:onImport,resetDraft:onReset};
   if(restored.error)toast('Черновик не прочитан. Открыт опубликованный атлас; повреждённый снимок сохранён в браузере.');
 }

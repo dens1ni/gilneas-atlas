@@ -36,9 +36,13 @@
   cursor: pointer;
   font-size: 12px;
 }
+#royal-council .council-toolbar button[aria-pressed=true] {
+  border-color: var(--gold-bright, #e0c493);
+  color: var(--gold-bright, #e0c493);
+}
 #royal-council .council-filters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -228,6 +232,11 @@
   overflow-wrap: anywhere;
 }
 #royal-council .council-history > h3 { font-size: 17px; font-weight: normal; color: var(--royal-muted, #96978d); }
+#royal-council .council-history-entry { padding: 14px 0; border-bottom: 1px solid var(--royal-line, #393b3b); overflow-wrap: anywhere; }
+#royal-council .council-history-entry p { margin-top: 6px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+#royal-council .council-history-entry button { margin-top: 10px; }
+#royal-council #council-history-form { margin-top: 12px; }
+#royal-council #council-history-form > button { margin: 14px 8px 0 0; }
 #royal-council .council-form {
   padding: 16px;
   margin-bottom: 20px;

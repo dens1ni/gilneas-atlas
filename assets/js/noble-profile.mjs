@@ -14,6 +14,9 @@ export function deriveNobleProfile(data, id) {
   const domain=authority?new Set(factionMembers(data.factions,authority)):new Set();
   const parent=!isSovereign&&controlsHouse&&house?.parent?factions.get(house.parent):null;
   const suzerain=parent?{factionId:parent.id,name:parent.name,ruler:parent.ruler||'Имя сюзерена не установлено'}:null;
+  const linkedOverlord = noble.overlord && typeof noble.overlord === 'object' ? noble.overlord : null;
+  const linkedName = linkedOverlord ? data.nobles.find(record => record.id === linkedOverlord.id)?.name || linkedOverlord.name : '';
+  const overlordDisplay = linkedOverlord ? [linkedOverlord.relation, linkedName].filter(Boolean).join(' ') : typeof noble.overlord === 'string' ? noble.overlord : '';
   const holdings=[];
   const scope=(owner,faction)=>{
     if(owner===noble.name)return 'personal';
@@ -30,5 +33,5 @@ export function deriveNobleProfile(data, id) {
   }
   const ids=[...new Set([...(noble.sources||[]),...(noble.provenance?.sources||[]),...(noble.fieldSources?.lifeStatus||[])])];
   const sources=ids.map(sourceId=>data.sources.find(source=>source.id===sourceId)).filter(Boolean);
-  return {...noble,house,isSovereign,suzerain,holdings,sources,appearance:noble.appearance||'Внешность для выбранной эпохи не описана в источниках.',socialStatus:noble.socialStatus||noble.title||'Положение не установлено'};
+  return {...noble,house,isSovereign,suzerain,overlordDisplay,holdings,sources,appearance:noble.appearance||'Внешность для выбранной эпохи не описана в источниках.',socialStatus:noble.socialStatus||noble.title||'Положение не установлено'};
 }

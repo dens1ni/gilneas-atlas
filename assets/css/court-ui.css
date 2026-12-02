@@ -119,6 +119,27 @@ body.nav-hidden .map-title { top: 78px; }
 #faction-list .faction-row > .faction-shield { width: 15px; height: 18px; }
 #faction-list .faction-row.vassal > .faction-shield { width: 10px; height: 13px; }
 #location-list .noble-row > .faction-shield { width: 21px; height: 25px; }
+/* Registry-only controls: keep the list as the flexible scroll track. */
+#navigation .noble-registry-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: stretch;
+  margin: 0 16px 8px;
+  min-width: 0;
+}
+#navigation .noble-faction-filter {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: #13191d;
+  border: 1px solid #5d5546;
+  font-size: 11px;
+}
+#navigation .noble-create { flex: 0 1 auto; }
 #layers #layers-close { display: inline-flex; }
 #layers-open {
   left: auto;

@@ -135,10 +135,21 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
   function unchanged(current, base, authored, key) {
     if (own(base, key) && !own(current, key)) return false;
     if (!own(base, key) && authorKnown && own(authored, key) && !own(current, key)) return false;
+    // A v11 draft was already published: the v5 author seed is not a second
+    // baseline for its user edits, even where the values happen to match.
+    if (draft.meta?.publicationRevision === 'authored-estates-v11') return own(current, key) === own(base, key) && same(get(current, key), get(base, key));
     return own(current, key) === own(base, key) && same(get(current, key), get(base, key)) || own(current, key) && own(authored, key) && same(get(current, key), get(authored, key)) && !same(get(authored, key), get(base, key));
   }
   function mergeArray(current, base, release, authored, path) {
     const old = index(base), seeds = index(authored), next = index(release), existing = index(current);
+    // v12 deliberately removes holdings objects and retired council seats.
+    // An author edit or a record absent from the prior baseline always wins.
+    if (revision === 'authored-estates-v12' && ['locations.objects', 'royalCouncil.members'].includes(path)) {
+      for (let i = current.length - 1; i >= 0; i--) {
+        const prior = old.get(current[i].id);
+        if (prior && !next.has(current[i].id) && same(current[i], prior)) current.splice(i, 1);
+      }
+    }
     for (const record of current) {
       const incoming = next.get(record.id), prior = old.get(record.id), author = seeds.get(record.id);
       if (!prior && author && path === 'locations.objects' && !identity(record, author)) continue;
@@ -156,7 +167,7 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
     for (const [field, value] of Object.entries(release)) {
       if (field === 'id' || field === 'publicationRevision' || field === 'territoryGrid') continue;
       const childPath = child(path, field);
-      if (path === 'royalCouncil' && ['influence', 'loyalty', 'pools', 'powerPool', 'loyaltyPool', 'influencePool'].includes(field) && own(current, field)) continue;
+      if (path === 'royalCouncil' && ['influence', 'loyalty', 'pools', 'powerPool', 'loyaltyPool', 'influencePool'].includes(field) && own(current, field) && !(revision === 'authored-estates-v12' && field === 'influence' && unchanged(current, base, authored, field))) continue;
       if (path.startsWith('royalCouncil.members') && ['influence', 'loyalty', 'rating'].includes(field) && own(current, field)) continue;
       if (field === 'wallConstruction' || path === 'meta' && field === 'ferryNetwork') {
         // Intact ledgers/networks adopt atomically; custom choices stay literal.
@@ -170,6 +181,8 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
       if ((own(base, field) || authorKnown && own(authored, field)) && !own(current, field)) continue;
       if (object(value) && object(get(current, field)) && (object(get(base, field)) || object(get(authored, field)))) {
         merge(get(current, field), get(base, field) || {}, value, get(authored, field) || {}, childPath);
+      } else if (revision === 'authored-estates-v12' && childPath === 'royalCouncil.members.propertyInfluenceAssessment.components' && unchanged(current, base, authored, field)) {
+        set(current, field, clean(value, field, childPath));
       } else if (keyed(value) && keyed(get(current, field)) && (keyed(get(base, field)) || keyed(get(authored, field)))) {
         mergeArray(get(current, field), get(base, field) || [], value, get(authored, field) || [], childPath);
       } else if (unchanged(current, base, authored, field)) set(current, field, clean(value, field, childPath));

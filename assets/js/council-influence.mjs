@@ -66,7 +66,7 @@ export function validateCouncilInfluence(council) {
     const member = ownValue(members, index);
     if (!record(member)) throw new Error('Некорректный участник Совета');
     if (!Object.hasOwn(member, 'influence')) continue;
-    if (ownValue(member, 'kind') !== 'person') throw new Error('Личное влияние допустимо только для персонажа (kind: person)');
+    if (!['person', 'faction'].includes(ownValue(member, 'kind'))) throw new Error('Влияние допустимо только для дома или персонажа');
     const id = ownValue(member, 'id');
     const label = `Влияние участника Совета ${typeof id === 'string' ? id : `#${index}`}.influence`;
     const influence = ownValue(member, 'influence');
@@ -76,6 +76,15 @@ export function validateCouncilInfluence(council) {
       if (!Object.hasOwn(influence, field) || !Number.isInteger(value) || value < 0 || value > 100) {
         throw new Error(`${label}.${field}: укажите целое число от 0 до 100`);
       }
+    }
+  }
+  if (Object.hasOwn(council, 'history')) {
+    if (!Array.isArray(council.history)) throw new Error('История влияния должна быть массивом');
+    const ids = new Set();
+    for (const entry of council.history) {
+      validateHistoryEntry(entry);
+      if (ids.has(entry.id)) throw new Error('Повтор ID записи истории влияния');
+      ids.add(entry.id);
     }
   }
   assertJSON(council);
@@ -123,5 +132,69 @@ export function updatePartyInfluence(snapshot, influence) {
   const council = next.royalCouncil ?? { version: 1, members: [] };
   council.influence = { ...council.influence, ...structuredClone(influence) };
   next.royalCouncil = council;
+  return next;
+}
+
+function validateHistoryEntry(entry) {
+  if (!record(entry) || typeof entry.id !== 'string' || !entry.id ||
+      !['house', 'pool'].includes(entry.kind) || typeof entry.targetId !== 'string' || !entry.targetId ||
+      !(entry.kind === 'house' ? ['party', 'kingdom'] : ['royalists', 'internationalists']).includes(entry.field) ||
+      entry.kind === 'pool' && entry.targetId !== entry.field) throw new Error('Некорректная запись истории влияния');
+  for (const value of [entry.oldValue, entry.newValue]) {
+    if (value !== null && (!Number.isSafeInteger(value) || value < 0 || entry.kind === 'house' && value > 100)) {
+      throw new Error('Некорректное значение в истории влияния');
+    }
+  }
+  if (typeof entry.reason !== 'string' || !entry.reason.trim()) throw new Error('Укажите причину изменения влияния');
+  if (typeof entry.timestamp !== 'string' || !Number.isFinite(Date.parse(entry.timestamp))) throw new Error('Укажите корректную дату истории влияния');
+}
+
+/** Append one entry per changed rating or pool, using null for absent values. */
+export function appendInfluenceHistory(before, after, { reason, timestamp = new Date().toISOString() } = {}) {
+  validateCouncilInfluence(before?.royalCouncil);
+  validateCouncilInfluence(after?.royalCouncil);
+  assertJSON(before); assertJSON(after);
+  const changes = [];
+  const oldMembers = new Map((before?.royalCouncil?.members ?? []).map(member => [member.id, member]));
+  for (const member of after?.royalCouncil?.members ?? []) {
+    if (member.kind !== 'faction') continue;
+    const old = oldMembers.get(member.id);
+    for (const field of ['party', 'kingdom']) {
+      const oldValue = old?.influence?.[field] ?? null, newValue = member.influence?.[field] ?? null;
+      if (oldValue !== newValue) changes.push({ kind: 'house', targetId: member.id, field, oldValue, newValue });
+    }
+  }
+  for (const field of ['royalists', 'internationalists']) {
+    const oldValue = before?.royalCouncil?.influence?.[field] ?? null, newValue = after?.royalCouncil?.influence?.[field] ?? null;
+    if (oldValue !== newValue) changes.push({ kind: 'pool', targetId: field, field, oldValue, newValue });
+  }
+  if (!changes.length) return structuredClone(after);
+  const next = structuredClone(after);
+  const history = next.royalCouncil.history ?? [];
+  for (const change of changes) {
+    const id = globalThis.crypto?.randomUUID?.() ?? `council-history-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const entry = { id, timestamp, reason, ...change };
+    validateHistoryEntry(entry); history.push(entry);
+  }
+  next.royalCouncil.history = history;
+  validateCouncilInfluence(next.royalCouncil);
+  return next;
+}
+
+/** Correct a history entry without altering current ratings or other records. */
+export function editInfluenceHistory(snapshot, id, patch) {
+  validateCouncilInfluence(snapshot?.royalCouncil);
+  assertJSON(snapshot);
+  if (!record(patch)) throw new Error('Некорректная правка истории');
+  assertJSON(patch);
+  const next = structuredClone(snapshot);
+  const index = next.royalCouncil?.history?.findIndex(entry => entry.id === id) ?? -1;
+  if (index < 0) throw new Error('Запись истории не найдена');
+  const previous = next.royalCouncil.history[index];
+  const edited = { ...previous };
+  for (const field of ['timestamp', 'reason', 'oldValue', 'newValue']) if (Object.hasOwn(patch, field)) edited[field] = patch[field];
+  validateHistoryEntry(edited);
+  next.royalCouncil.history[index] = edited;
+  validateCouncilInfluence(next.royalCouncil);
   return next;
 }

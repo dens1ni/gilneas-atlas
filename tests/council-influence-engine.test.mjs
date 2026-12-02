@@ -81,7 +81,7 @@ test('stored pools require both exact nonnegative safe integers without a game m
   }
 });
 
-test('personal ratings are optional complete integer pairs 0..100 only for people', async () => {
+test('ratings are optional complete integer pairs 0..100 for people and houses', async () => {
   const { validateCouncilInfluence } = await engine();
   for (const influence of [{ party: 0, kingdom: 0 }, { party: 75, kingdom: 25 },
     { party: 100, kingdom: 100 }, { party: 0, kingdom: 100, lore: { note: '  Автор  ', sources: [45] } }]) {
@@ -111,7 +111,8 @@ test('personal ratings are optional complete integer pairs 0..100 only for peopl
       assert.ok(Object.is(value.members[0].influence[field], invalid));
     }
   }
-  for (const kind of ['faction', 'house', undefined]) {
+  assert.equal(validateCouncilInfluence(council({ members: [person({ kind:'faction', influence:{party:0, kingdom:0} })] })), true);
+  for (const kind of ['house', undefined]) {
     for (const influence of [{ party: 0, kingdom: 0 }, null, undefined]) {
       assert.throws(() => validateCouncilInfluence(council({ members: [person({ kind, influence })] })),
         /персон|человек|kind.*person/);
@@ -229,7 +230,7 @@ test('Royal Council CRUD and the real model reject invalid influence before any 
     ...[-1, 101, 0.5, NaN, Infinity, '0', null, undefined].flatMap(value => [
       { party: value, kingdom: 0 }, { party: 0, kingdom: value },
     ])]) invalidMembers.push(person({ influence }));
-  invalidMembers.push(person({ kind: 'faction', refId: '  house  ', influence: { party: 0, kingdom: 0 } }));
+  invalidMembers.push(person({ kind: 'faction', refId: '  house  ', influence: { party: 101, kingdom: 0 } }));
   invalidCouncils.push(...invalidMembers.map(member => council({ members: [member] })));
   for (const royalCouncil of invalidCouncils) {
     const invalid = { ...before, royalCouncil };
@@ -330,7 +331,7 @@ test('updates reject malformed current state and non-JSON direct patches instead
     council({ influence: null }), council({ influence: { royalists: 0 } }),
     council({ influence: { royalists: Number.MAX_SAFE_INTEGER + 1, internationalists: 0 } }),
     council({ members: [person({ influence: { party: 101, kingdom: 0 } })] }),
-    council({ members: [person({ kind: 'faction', influence: { party: 0, kingdom: 0 } })] })]) {
+    council({ members: [person({ kind: 'faction', influence: { party: 101, kingdom: 0 } })] })]) {
     const invalid = snapshot({ royalCouncil });
     const invalidBefore = structuredClone(invalid);
     assert.throws(() => updatePartyInfluence(invalid, { royalists: 0, internationalists: 0 }), /[Вв]лияни|influence|JSON/);

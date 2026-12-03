@@ -106,5 +106,6 @@
   "assets/css/noble-editor.css",
   "assets/ui/factions/crane-device.svg",
   "assets/ui/factions/hunter-order-device.svg",
-  "assets/ui/factions/underground-device.svg"
+  "assets/ui/factions/underground-device.svg",
+  "assets/data/publication-v13.json"
 ]

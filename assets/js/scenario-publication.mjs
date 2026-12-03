@@ -17,7 +17,9 @@ const keyed = value => Array.isArray(value) && value.every(record => object(reco
 export function reconcileScenarioPublication(draft, published, previous, authorSeed) {
   const revision = published.meta?.publicationRevision;
   if (!revision || draft.meta?.publicationRevision === revision) return structuredClone(draft);
-  const seed = authorSeed || {};
+  // The v12 publication is the complete baseline, not the older author seed.
+  const applicableSeed = draft.meta?.publicationRevision === 'authored-estates-v12' ? undefined : authorSeed;
+  const seed = applicableSeed || {};
   const oldSources = index(previous.sources), draftSources = index(draft.sources), incomingSources = index(published.sources);
   for (const source of published.sources || []) {
     const current = draftSources.get(source.id);
@@ -68,7 +70,7 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
   const authorKnown = (draft.locations || []).some(record => {
     const authored = seedLocations.get(record.id), old = oldLocations.get(record.id);
     return identity(record, authored) && (!old || !identity(authored, old));
-  }) || own(seed, 'territoryGrid') && own(draft, 'territoryGrid') && same(draft.territoryGrid, seed.territoryGrid) || !!authorSeed && !intactOldLocations;
+  }) || own(seed, 'territoryGrid') && own(draft, 'territoryGrid') && same(draft.territoryGrid, seed.territoryGrid) || !!applicableSeed && !intactOldLocations;
   const sources = index(result.sources);
   const validSource = id => sources.has(id) && incomingSources.has(id) && sources.get(id).url === incomingSources.get(id).url;
   const eligible = {factions: new Set(), locations: new Set(), nobles: new Set()};
@@ -80,23 +82,23 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
     }
   }
   const validReference = (field, value) => value == null || (field === 'faction' || field === 'house' || field === 'parent' ? eligible.factions.has(value) : eligible.nobles.has(value));
-  const referenceField = (path, field) => path === 'factions' && field === 'parent' || ['locations', 'locations.objects', 'territories'].includes(path) && field === 'faction' || path === 'nobles' && field === 'house' || ['nobles.relations', 'nobles.spouse'].includes(path) && field === 'nobleId';
+  const referenceField = (path, field) => path === 'factions' && (field === 'parent' || field === 'leaderId') || ['locations', 'locations.objects', 'territories'].includes(path) && field === 'faction' || path === 'nobles' && field === 'house' || ['nobles.relations', 'nobles.spouse'].includes(path) && field === 'nobleId';
   const allowedRecord = (record, path) => {
     if (path === 'royalCouncil.members') return record.kind === 'faction' ? eligible.factions.has(record.refId) : record.refId == null || eligible.nobles.has(record.refId);
     return Object.keys(record).every(field => !referenceField(path, field) || validReference(field, get(record, field)));
   };
-  for (const collection of ['factions', 'nobles', 'locations']) {
-    const current = index(draft[collection]);
-    let changed;
-    do {
-      changed = false;
+  let changed;
+  do {
+    changed = false;
+    for (const collection of ['factions', 'nobles', 'locations']) {
+      const current = index(draft[collection]);
       for (const record of published[collection] || []) {
         if (!current.has(record.id) && eligible[collection].has(record.id) && !allowedRecord(record, collection)) {
           eligible[collection].delete(record.id); changed = true;
         }
       }
-    } while (changed);
-  }
+    }
+  } while (changed);
   const sourcePaths = new Set([
     'locations.sources', 'locations.objects.sources', 'nobles.sources', 'territoryGrid.sources',
     ...['locations', 'locations.objects', 'factions', 'territories', 'nobles', 'territoryGrid'].map(path => `${path}.provenance.sources`),
@@ -135,9 +137,9 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
   function unchanged(current, base, authored, key) {
     if (own(base, key) && !own(current, key)) return false;
     if (!own(base, key) && authorKnown && own(authored, key) && !own(current, key)) return false;
-    // A v11 draft was already published: the v5 author seed is not a second
+    // A v11 or v12 draft was already published: the v5 author seed is not a second
     // baseline for its user edits, even where the values happen to match.
-    if (draft.meta?.publicationRevision === 'authored-estates-v11') return own(current, key) === own(base, key) && same(get(current, key), get(base, key));
+    if (['authored-estates-v11', 'authored-estates-v12'].includes(draft.meta?.publicationRevision)) return own(current, key) === own(base, key) && same(get(current, key), get(base, key));
     return own(current, key) === own(base, key) && same(get(current, key), get(base, key)) || own(current, key) && own(authored, key) && same(get(current, key), get(authored, key)) && !same(get(authored, key), get(base, key));
   }
   function mergeArray(current, base, release, authored, path) {
@@ -173,6 +175,12 @@ export function reconcileScenarioPublication(draft, published, previous, authorS
         // Intact ledgers/networks adopt atomically; custom choices stay literal.
         if (unchanged(current, base, authored, field)) set(current, field, clean(value, field, childPath));
         continue;
+      }
+      if (path === 'factions' && field === 'leaderId' && !own(base, 'leaderId')) {
+        // Compare the original draft, before the legacy ruler is merged above.
+        const original = draft.factions?.find(faction => faction.id === current.id);
+        if (original && !own(original, 'leaderId') &&
+            (own(original, 'ruler') !== own(base, 'ruler') || !same(get(original, 'ruler'), get(base, 'ruler')))) continue;
       }
       if (referenceField(path, field) && !validReference(field, value)) continue;
       if (field === 'owner' && referenceField(path, 'faction') && own(release, 'faction') && !validReference('faction', get(release, 'faction'))) continue;

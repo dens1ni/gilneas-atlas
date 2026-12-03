@@ -38,6 +38,13 @@ const clone = (value, ancestors = new Set(), path = 'snapshot') => {
 const colorPattern = /^#[0-9a-f]{6}$/i;
 const text = (value, max = 20000) => String(value ?? '').slice(0, max);
 
+/** Resolve a faction's linked leader from the current snapshot; never expose a broken ID. */
+export function factionRulerName(data, faction) {
+  if (!faction) return '';
+  if (faction.leaderId != null) return data.nobles.find(n => n.id === faction.leaderId)?.name ?? '';
+  return typeof faction.ruler === 'string' ? faction.ruler : '';
+}
+
 export function sovereignOf(factions, id) {
   const map = new Map(factions.map(f => [f.id, f]));
   if (id == null) return null;
@@ -408,6 +415,13 @@ export function normalizeData(raw) {
     return { ...f, name: text(f.name, 160), parent: f.parent ?? null };
   });
   const factionIds = new Set(data.factions.map(f => f.id));
+  const nobleIds = new Set(data.nobles.map(n => n.id));
+  data.factions.forEach(f => {
+    if (Object.hasOwn(f, 'leaderId') && f.leaderId !== null &&
+        (typeof f.leaderId !== 'string' || !f.leaderId.length || !nobleIds.has(f.leaderId))) {
+      throw new Error(`Неизвестный лидер фракции: ${f.id}`);
+    }
+  });
   data.nobles.forEach(n => {
     if (n.house != null && !factionIds.has(n.house)) throw new Error(`Неизвестная фракция персонажа: ${n.id}`);
   });

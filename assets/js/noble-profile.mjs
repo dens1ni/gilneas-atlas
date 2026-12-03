@@ -1,4 +1,4 @@
-import { effectiveFaction, factionMembers, sovereignOf } from './model.mjs';
+import { effectiveFaction, factionMembers, sovereignOf, factionRulerName } from './model.mjs';
 
 /** Derive the dossier from the current snapshot; no cached or invented holdings. */
 export function deriveNobleProfile(data, id) {
@@ -8,12 +8,13 @@ export function deriveNobleProfile(data, id) {
   const factions=new Map(data.factions.map(faction=>[faction.id,faction]));
   const house=factions.get(noble.house)??null;
   const root=house?factions.get(sovereignOf(data.factions,house.id)):null;
-  const isSovereign=Boolean(root&&root.ruler===noble.name);
-  const controlsHouse=Boolean(house&&house.ruler===noble.name);
+  const leads = faction => faction && (faction.leaderId != null ? faction.leaderId === noble.id : Boolean(faction.ruler && faction.ruler === noble.name));
+  const isSovereign=Boolean(leads(root));
+  const controlsHouse=Boolean(leads(house));
   const authority=isSovereign?root?.id:controlsHouse?house?.id:null;
   const domain=authority?new Set(factionMembers(data.factions,authority)):new Set();
   const parent=!isSovereign&&controlsHouse&&house?.parent?factions.get(house.parent):null;
-  const suzerain=parent?{factionId:parent.id,name:parent.name,ruler:parent.ruler||'Имя сюзерена не установлено'}:null;
+  const suzerain=parent?{factionId:parent.id,name:parent.name,ruler:factionRulerName(data,parent)||'Имя сюзерена не установлено'}:null;
   const linkedOverlord = noble.overlord && typeof noble.overlord === 'object' ? noble.overlord : null;
   const linkedName = linkedOverlord ? data.nobles.find(record => record.id === linkedOverlord.id)?.name || linkedOverlord.name : '';
   const overlordDisplay = linkedOverlord ? [linkedOverlord.relation, linkedName].filter(Boolean).join(' ') : typeof noble.overlord === 'string' ? noble.overlord : '';

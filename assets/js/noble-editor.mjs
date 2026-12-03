@@ -41,7 +41,7 @@ export function updateNoble(data, id, patch) {
 /** Reject removal while another record has a literal typed link. */
 export function removeNoble(data, id) {
   if (!data.nobles.some(n => n.id === id)) throw Error('Персонаж не найден');
-  const linked = data.nobles.some(n => n.id !== id && (n.overlord?.id === id || n.spouse?.nobleId === id || (n.relations ?? []).some(r => r.nobleId === id))) ||
+  const linked = data.factions.some(f => f.leaderId === id) || data.nobles.some(n => n.id !== id && (n.overlord?.id === id || n.spouse?.nobleId === id || (n.relations ?? []).some(r => r.nobleId === id))) ||
     (data.royalCouncil?.members ?? []).some(m => m.kind === 'person' && m.refId === id) ||
     Object.values(data.royalCouncil?.parties ?? {}).some(p => p?.leaderId === id) ||
     (data.royalCouncil?.members ?? []).some(m => m.leaderId === id);

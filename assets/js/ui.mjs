@@ -1,4 +1,4 @@
-import { sovereignOf, factionMembers, effectiveFaction } from './model.mjs';
+import { sovereignOf, factionMembers, effectiveFaction, factionRulerName } from './model.mjs';
 import { createFactionShield } from './heraldry.mjs';
 import { createTypeIcon, typeName } from './object-types.mjs';
 import { decorateLocationMarker, renderLocationLinkSections } from './location-links-ui.mjs';
@@ -513,7 +513,7 @@ export function initUI(context) {
     dom['fold-groups'].hidden = false;
     const included = includedFactions();
     const rows = snapshot.locations.filter(location => (!included || included.has(location.faction)) && (tab !== 'favorites' || favorites.has(location.id)) &&
-      (!query || casefold([location.name, location.owner, location.house, location.englishName, ...(location.aliases || []), factions.get(location.faction)?.name, factions.get(location.faction)?.ruler].join(' ')).includes(query)));
+      (!query || casefold([location.name, location.owner, location.house, location.englishName, ...(location.aliases || []), factions.get(location.faction)?.name, factionRulerName(snapshot, factions.get(location.faction))].join(' ')).includes(query)));
     const objectRows = snapshot.locations.flatMap(location => (location.objects || [])
       .filter(object => Object.hasOwn(object, 'faction') && (!included || included.has(object.faction)) &&
         (tab !== 'favorites' || favorites.has(location.id)) && (!query || casefold([object.name, object.owner,
@@ -562,10 +562,11 @@ export function initUI(context) {
       group.dataset.objectCount = objectCount;
       group.style.setProperty('--faction-color', colorOf(node.faction));
       const summary = make('summary');
-      const junior = node.faction?.ruler && factions.get(node.faction.parent)?.parent != null;
+      const ruler = factionRulerName(snapshot, node.faction);
+      const junior = ruler && factions.get(node.faction?.parent)?.parent != null;
       const heading = make('span', 'group-heading');
       if (node.faction) heading.append(createFactionShield(snapshot, node.id));
-      heading.append(make('span', 'group-name', junior ? node.faction.ruler : node.faction?.name || (node.affiliation === 'unknown' ? 'Принадлежность не установлена' : 'Без державы')));
+      heading.append(make('span', 'group-name', junior ? ruler : node.faction?.name || (node.affiliation === 'unknown' ? 'Принадлежность не установлена' : 'Без державы')));
       if (junior) heading.append(make('small', 'group-house-name', node.faction.name));
       summary.append(heading, make('span', 'group-count', count), icon('chevron', 'chevron'));
       if (objectCount) {

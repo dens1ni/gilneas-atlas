@@ -1,5 +1,5 @@
 import { makeId, upsertObject, updateLocation, removeObject, normalizeData, removeLocation, upsertFaction, deleteFaction,
-  upsertTerritory, removeTerritory, validatePolygon } from './model.mjs';
+  upsertTerritory, removeTerritory, validatePolygon, factionRulerName } from './model.mjs';
 import { svgIcon } from './icons.mjs';
 import { populateTypeSelect } from './object-types.mjs';
 import { isEditingEnabled, getEditingRevision } from './edit-mode.mjs';
@@ -380,10 +380,27 @@ export function initEditor(ctx) {
     factions.filter(faction => !excluded.has(faction.id)).forEach(faction => select.add(new Option(faction.name, faction.id)));
   }
 
+  let initialHouseLeader = '';
+  let initialHouseRuler = '';
+  function populateHouseLeaders(selected = '') {
+    const select = byId('house-leader');
+    select.replaceChildren(new Option('Не выбран', ''));
+    ctx.getData().nobles.forEach(noble => select.add(new Option(noble.name, noble.id)));
+    if (selected && !ctx.getData().nobles.some(noble => noble.id === selected)) {
+      const missing = new Option(`Удалён из реестра: ${selected}`, selected);
+      missing.disabled = true;
+      select.add(missing);
+    }
+    select.value = selected;
+  }
+
   function newHouse() {
     byId('house-form').reset();
     byId('house-id').value = '';
     populateParents();
+    populateHouseLeaders();
+    initialHouseLeader = '';
+    initialHouseRuler = '';
     setError('house-error');
   }
 
@@ -397,6 +414,9 @@ export function initEditor(ctx) {
     byId('house-parent').value = faction.parent ?? '';
     byId('house-color').value = faction.color;
     byId('house-ruler').value = faction.ruler ?? '';
+    initialHouseRuler = byId('house-ruler').value;
+    initialHouseLeader = faction.leaderId ?? '';
+    populateHouseLeaders(initialHouseLeader);
     byId('house-description').value = faction.description ?? '';
     setError('house-error');
     byId('house-name').focus({ preventScroll: true });
@@ -421,7 +441,7 @@ export function initEditor(ctx) {
       const parent = document.createElement('p');
       parent.textContent = faction.parent ? `Вассал: ${data.factions.find(record => record.id === faction.parent)?.name ?? faction.parent}` : 'Суверенная держава';
       const ruler = document.createElement('p');
-      ruler.textContent = faction.ruler || 'Правитель не установлен';
+      ruler.textContent = factionRulerName(data, faction) || 'Правитель не установлен';
       identity.append(name, parent, ruler);
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -480,10 +500,17 @@ export function initEditor(ctx) {
     event.preventDefault();
     if (!editingEnabled()) return;
     try {
-      const id = byId('house-id').value || makeId('house');
+      const existingId = byId('house-id').value;
+      const id = existingId || makeId('house');
+      const data = ctx.getData();
+      if (existingId && !data.factions.some(record => record.id === existingId)) throw new Error('Дом больше не существует.');
+      const leaderId = byId('house-leader').value;
+      if (leaderId && !data.nobles.some(noble => noble.id === leaderId)) throw new Error('Выберите существующего лидера.');
       const faction = { id, name: byId('house-name').value, parent: byId('house-parent').value || null,
-        color: byId('house-color').value, ruler: byId('house-ruler').value, description: byId('house-description').value };
-      ctx.replaceData(upsertFaction(ctx.getData(), faction));
+        color: byId('house-color').value, description: byId('house-description').value };
+      if (leaderId !== initialHouseLeader) faction.leaderId = leaderId || null;
+      if (byId('house-ruler').value !== initialHouseRuler) faction.ruler = byId('house-ruler').value;
+      ctx.replaceData(upsertFaction(data, faction));
       renderHouses();
       newHouse();
       ctx.toast?.('Дом сохранён.');

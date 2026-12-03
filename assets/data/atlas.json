@@ -131,7 +131,7 @@
         }
       ]
     },
-    "publicationRevision": "authored-estates-v12",
+    "publicationRevision": "authored-estates-v13",
     "gilneasCrest": "assets/ui/gilneas-royal-shield.svg",
     "enhancedWidth": 5289,
     "enhancedHeight": 6822,
@@ -410,7 +410,8 @@
         "field": "#131516",
         "origin": "author",
         "note": "Existing author-supplied royal device; PNG bytes unchanged. Root meta.gilneasHeraldry, including custom author metadata, remains authoritative."
-      }
+      },
+      "leaderId": "noble-genn"
     },
     {
       "id": "greymane",
@@ -431,7 +432,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed crown and three short rain strokes; dynastic theme, not canonical Greymane arms."
-      }
+      },
+      "leaderId": "noble-genn"
     },
     {
       "id": "crowley",
@@ -452,7 +454,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed northern fir over crossed arms; no worgen, rebellion or later liberation-front device."
-      }
+      },
+      "leaderId": "noble-darius"
     },
     {
       "id": "silverlaine",
@@ -473,7 +476,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed crenellated gate-tower for the keep's prior stewardship; no ghost or wolf device."
-      }
+      },
+      "leaderId": "noble-silverlaine"
     },
     {
       "id": "godfrey",
@@ -494,7 +498,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed upright military blade over paired guard blades for standing-militia service; no undead or late-pistol iconography."
-      }
+      },
+      "leaderId": "noble-godfrey"
     },
     {
       "id": "ashbury",
@@ -515,7 +520,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed trefoil-bowed court key for the family's fidelity to the crown, not canonical Ashbury arms."
-      }
+      },
+      "leaderId": "noble-ashbury"
     },
     {
       "id": "marley",
@@ -536,7 +542,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed north-pointing spear/compass with paired boundary marks; no claim to an exact northern estate."
-      }
+      },
+      "leaderId": "noble-marley"
     },
     {
       "id": "walden",
@@ -568,7 +575,8 @@
         "device": "#9aa8b6",
         "origin": "author",
         "note": "Author-designed anchor and short wave for an eastern/coastal association; early title, house ownership and court office remain unproven."
-      }
+      },
+      "leaderId": "noble-walden"
     },
     {
       "id": "dalaran",
@@ -617,7 +625,7 @@
       "id": "evermont",
       "name": "Дом Эвермонт",
       "color": "#cc6666",
-      "ruler": "",
+      "ruler": "Корнелий Эвермонт",
       "description": "Дом Эвермонт держит городское поместье, конюшни и псарню, а его мастера перегоняют виски и брэнди для лавок и питейных домов. Приказчики следят за выдержкой бочек, слуги — за порядком в усадьбе; хороший урожай и спокойные дороги ценятся здесь не меньше выгодной сделки.",
       "parent": "gilneas",
       "provenance": {
@@ -637,7 +645,8 @@
         "note": "Adapted from the user-supplied House Evermont crest: one gold snake winding around an eye-bearing needle and a separate apple, on a dark burgundy field. The external wreath, ribbon lettering and square frame are omitted for the compact atlas shield; its shared silhouette is unchanged. Not canonical heraldry.",
         "field": "#350a13",
         "referenceSHA256": "0d94e42e45ab78870ca8cfe3659048f61ec639991ef187a81eeefe98e236bc37"
-      }
+      },
+      "leaderId": "noble-cornelius-evermont"
     },
     {
       "id": "harvest-witches",
@@ -698,7 +707,7 @@
       "id": "raft",
       "name": "Дом Рафт",
       "color": "#94745a",
-      "ruler": "",
+      "ruler": "Костас Рафт",
       "description": "Дом Рафт ведает Килевой гаванью и поставляет в столицу продовольствие: солонину, копчёную дичь и припасы для городских лавок. Население его владений промышляет охотой, ловчие знают лесные тропы Каменистого мыса, а приказчики собирают обозы у причалов. С началом строительства Стены Седогрива Дом Рафт обязали возвести на мысе лесопилку за свои средства. Лес пока стоит, но ему уже угрожает вырубка ради брёвен для королевской стройки.",
       "parent": "gilneas",
       "provenance": {
@@ -731,7 +740,8 @@
         "note": "Adapted from the user-supplied House Raft crest: silver bare tree with exposed roots, dark warm field and muted bronze edge. The external crown and oak supporters are omitted in the compact atlas device; the shared shield silhouette is unchanged. Not canonical heraldry.",
         "field": "#1c1512",
         "referenceSHA256": "c716ca3852f6ff0fbf9b2a9ef15eff310cb6e7449d9432d72bb69f3f029d482d"
-      }
+      },
+      "leaderId": "noble-kostas-raft"
     },
     {
       "id": "harford",
@@ -758,7 +768,8 @@
         "device": "#b3c7ad",
         "origin": "author",
         "note": "Author-designed house device in the existing shared shield; not canonical arms."
-      }
+      },
+      "leaderId": "noble-harford"
     },
     {
       "id": "candren",
@@ -785,7 +796,8 @@
         "device": "#c6bca1",
         "origin": "author",
         "note": "Author-designed house device in the existing shared shield; not canonical arms."
-      }
+      },
+      "leaderId": "noble-candren"
     },
     {
       "id": "frauli",
@@ -811,7 +823,8 @@
         "device": "#c5c0b6",
         "origin": "author",
         "note": "Авторский герб по изображению пользователя; общий щит сохранён."
-      }
+      },
+      "leaderId": "noble-elena-frauli"
     },
     {
       "id": "darkboar",
@@ -836,14 +849,15 @@
         "device": "#c1c1bc",
         "origin": "author",
         "note": "Авторский герб по изображению пользователя; общий щит сохранён."
-      }
+      },
+      "leaderId": "noble-eostre-darkboar"
     },
     {
       "id": "crane",
       "name": "Дом Крейн",
       "parent": "gilneas",
       "color": "#86474a",
-      "ruler": "Граф Теодор Крейн",
+      "ruler": "Теодор Крейн",
       "description": "Графский дом Крейн хранит островную вотчину на архипелаге Тихой Сени и несёт службу короне Генна Седогрива. Его глава — граф Теодор Крейн; наследник Халис служит королю рыцарем.",
       "provenance": {
         "confidence": "scenario",
@@ -859,7 +873,8 @@
         "edge": "#77787a",
         "device": "#17191b",
         "origin": "author"
-      }
+      },
+      "leaderId": "noble-theodore-crane"
     },
     {
       "id": "hunter-order",
@@ -882,7 +897,8 @@
         "edge": "#7a766b",
         "device": "#d5b16d",
         "origin": "author"
-      }
+      },
+      "leaderId": "noble-halis-crane"
     },
     {
       "id": "underground",
@@ -7911,12 +7927,12 @@
     {
       "id": "noble-elena-frauli",
       "name": "Леди Елена Фраули",
-      "title": "Леди · глава Дома Фраули",
+      "title": "Баронесса Эмберстоун",
       "house": "frauli",
       "description": "Елена Фраули выросла в семье торговцев металлами, сплавами и драгоценными камнями, которые добывали в шахте, пожалованной её роду. Со временем она возглавила дом, унаследовав предприятия и прочные торговые связи. Люди Фраули добывают руду, камень и драгоценности в шахтах Гилнеаса, а также поставляют королевству металлы и уголь. Оставаясь вассалом барона Эшбери, Елена сохраняет самостоятельное суждение о связях с Альянсом, строительстве Стены и ограничениях торговли. Её дом предпочитает сдержанность, хорошие манеры и тихую роскошь громким демонстрациям богатства.",
       "shortDescription": "Глава горнопромышленного Дома Фраули, вассального барону Эшбери.",
       "appearance": "Иссиня-чёрные волосы и узкий разрез глаз — семейные черты Фраули. Лицо Елены узкое, пропорциональное, с тоном кожи, напоминающим рассветные облака. Волосы уложены на затылке в пучок и закреплены заколкой с янтарём; нередко её голову украшает венец из оленьих рогов, повторяющий мотив герба. Она атлетична и чуть выше среднего роста среди дам Гилнеаса; строгие одежды лишены броских деталей.",
-      "socialStatus": "Леди · глава Дома Фраули",
+      "socialStatus": "Баронесса Эмберстоун · глава Дома Фраули",
       "allegiance": "Дом Фраули; Королевство Гилнеас",
       "overlord": "noble-ashbury",
       "overlordText": "Вассал барона Эшбери.",
@@ -7940,12 +7956,12 @@
     {
       "id": "noble-eostre-darkboar",
       "name": "Баронесса Эостре Даркбоар",
-      "title": "Баронесса · старшая ведьма ковена",
+      "title": "Баронесса Штормглен",
       "house": "darkboar",
       "description": "Баронесса Эостре Даркбоар возглавляет Дом Даркбоар и служит старшей ведьмой ковена ведьм Урожая Чёрной Дубравы. В её лице дворянский дом связан с кругом хранительниц старых обычаев и урожая.",
       "shortDescription": "Баронесса Дома Даркбоар и старшая ведьма ковена Чёрной Дубравы.",
       "appearance": "Внешность в авторском описании пока не определена.",
-      "socialStatus": "Баронесса · глава Дома Даркбоар",
+      "socialStatus": "Баронесса Штормглен · глава Дома Даркбоар · старшая ведьма ковена",
       "allegiance": "Дом Даркбоар; ковен ведьм Урожая Чёрной Дубравы",
       "overlord": null,
       "overlordText": "Подданная Королевства Гилнеас.",
@@ -8030,6 +8046,71 @@
         "authorScenario": {
           "basis": "explicit-user-authorship",
           "canonicalEarlyCadastre": false
+        }
+      }
+    },
+    {
+      "id": "noble-cornelius-evermont",
+      "name": "Корнелий Эвермонт",
+      "englishName": "Корнелиус",
+      "aliases": [
+        "Корнелиус"
+      ],
+      "title": "Лорд · барон Даскхевен",
+      "socialStatus": "Барон Даскхевен · наместник Тёмной Гавани · охотник",
+      "house": "evermont",
+      "age": 25,
+      "description": "Корнелий Эвермонт, средний сын лорда Джаспера Эвермонта, — ветеран Второй войны и один из основоположников Ордена Охотников Тёмной Гавани. После трагических событий он фактически возглавил семью. Корнелий проявил себя при штурме порта Тёмной Гавани и организовал её защитников во время нападения Глубоководных. За заслуги перед королём и службу семьи королевству он был назначен наместником родного города, сменив Теддета Пакса. В обществе он владеет словом не хуже, чем на охоте — огнестрельным оружием.",
+      "shortDescription": "Барон Даскхевен, наместник Тёмной Гавани и охотник.",
+      "appearance": "Внешность не описана.",
+      "allegiance": "Дом Эвермонт; Королевство Гилнеас; Орден Охотников",
+      "overlord": {
+        "id": "noble-genn",
+        "name": "Генн Седогрив",
+        "relation": "Король"
+      },
+      "sources": [],
+      "confidence": "scenario",
+      "relations": [],
+      "spouse": null,
+      "provenance": {
+        "confidence": "scenario",
+        "sources": [],
+        "authorScenario": {
+          "basis": "explicit-user-authorship",
+          "chronology": "События, титул и возраст заданы пользователем; не утверждаются как канонические."
+        }
+      }
+    },
+    {
+      "id": "noble-kostas-raft",
+      "name": "Костас Рафт",
+      "title": "Лорд · барон Килхарбор",
+      "socialStatus": "Барон Килхарбор · глава Дома Рафт · банкир и ювелир",
+      "house": "raft",
+      "age": 45,
+      "description": "Костас Рафт родился в Килевой Гавани и провёл большую часть жизни в Даларане. Младший брат Норвина и дядя Рональда и Марияны, он рано принял место наследника второй очереди по мужской линии. Пока старшему брату доставались титул и главенство, Костас без обиды занялся семейной торговлей: считал грузы, проверял векселя и учился отличать честную цену от искусного обмана. Банк дал ему холодный расчёт, а море — практичность.\n\nЮвелирное дело стало для него не прихотью заказчика, а любимым ремеслом. В Даларане он часами работал над огранкой и оправой, сам покупал сырьё и принимал только работу, которой мог доверять. О процентах и залоге Костас говорит спокойно, но перед внутренним огнём сапфира способен забыть о разговоре.\n\nВ сорок пять он вдовец. Потеря сделала его тише и собраннее, ещё теснее связав с работой рук. Ныне Костас — барон Килхарбор и глава Дома Рафт.",
+      "shortDescription": "Барон Килхарбор, глава Дома Рафт, банкир и ювелир.",
+      "appearance": "Городской, не военный облик: дорогой сдержанный сюртук, рыжая борода и внимательные глаза человека, привыкшего оценивать карат, риск и репутацию.",
+      "allegiance": "Дом Рафт; Королевство Гилнеас",
+      "overlord": {
+        "id": "noble-genn",
+        "name": "Генн Седогрив",
+        "relation": "Король"
+      },
+      "relations": [],
+      "spouse": null,
+      "sources": [],
+      "confidence": "scenario",
+      "familyNote": "Брат Норвина Рафта; дядя Рональда Рафта и Марияны Рафт. Наследник второй очереди по мужской линии.",
+      "maritalStatus": "widowed",
+      "provenance": {
+        "confidence": "scenario",
+        "sources": [],
+        "authorScenario": {
+          "basis": "explicit-user-authorship",
+          "currentLeadership": "explicitly confirmed by user despite earlier senior-brother succession",
+          "noInventedFamilyRecords": true
         }
       }
     }
